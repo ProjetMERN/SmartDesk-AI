@@ -13,7 +13,8 @@ import {
   updateIntervention,
   deleteIntervention
 } from "../../services/interventionService.js";
-
+import InterventionSummary
+  from "../../components/InterventionSummary.jsx";
 const initialForm = {
   ticket: "",
   description: "",
@@ -271,7 +272,11 @@ export default function InterventionList() {
             <p>Durée : {item.duration} min</p>
 
             <p>Résultat : {item.result}</p>
+            <InterventionSummary
+              key={`${item._id}-${item.updatedAt}`}
 
+              interventionId={item._id}
+            />
             {editable && (
 
               <div className="actions">

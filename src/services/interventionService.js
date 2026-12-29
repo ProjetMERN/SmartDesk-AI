@@ -14,3 +14,7 @@ export const updateIntervention = (id, data) =>
 
 export const deleteIntervention = (id) =>
   api.delete(`/interventions/${id}`);
+export const summarizeIntervention = (id) =>
+  api.post(`/interventions/${id}/summary`, {
+    consent: true
+  });

@@ -17,7 +17,7 @@ import userRoutes from "./routes/userRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
 import assetRoutes from "./routes/assetRoutes.js";
 import interventionRoutes from "./routes/interventionRoutes.js";
-
+import aiRoutes from "./routes/aiRoutes.js";
 import {
   errorHandler
 } from "./middlewares/errorMiddleware.js";
@@ -59,7 +59,7 @@ app.use((req, res) => {
 });
 
 app.use(errorHandler);
-
+app.use("/api/ai", aiRoutes);
 await connectDB();
 
 const PORT = process.env.PORT || 5000;

@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import express from "express";
 import cors from "cors";
-
+import dashboardRoutes from "./routes/dashboardRoutes.js";
 import { connectDB } from "./config/db.js";
 
 import "./models/userModel.js";
@@ -51,6 +51,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/assets", assetRoutes);
 app.use("/api/interventions", interventionRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

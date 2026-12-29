@@ -17,3 +17,10 @@ export const deleteTicket = (id) =>
 
 export const assignTicket = (id, userIds) =>
   api.patch(`/tickets/${id}/assign`, { userIds });
+
+export const updateTicketStatus = (
+  id,
+  status
+) => api.patch(`/tickets/${id}/status`, {
+  status
+});

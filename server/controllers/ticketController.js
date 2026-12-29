@@ -1,16 +1,39 @@
 import Ticket from "../models/ticketModel.js";
+
 import Asset from "../models/assetModel.js";
+
 import User from "../models/userModel.js";
+
 import Intervention from "../models/interventionModel.js";
 
-import { fail } from "../middlewares/errorMiddleware.js";
+import {
+  fail
+} from "../middlewares/errorMiddleware.js";
+
+import {
+  calculateDueDate,
+  getSlaState
+} from "../services/slaService.js";
+
+import {
+  canTransition
+} from "../services/workflowService.js";
 
 const populateTicket = (query) => {
+
   return query
     .populate("asset", "name category status")
     .populate("reporter", "name email")
     .populate("assignedUsers", "name email");
 };
+
+const serialize = (ticket) => ({
+  ...ticket.toObject(),
+  slaState: getSlaState(ticket)
+});
+
+const isFinished = (ticket) =>
+  ["resolved", "closed"].includes(ticket.status);
 
 const getAccessibleTicket = async (id, user) => {
 
@@ -49,7 +72,7 @@ export const getTickets = async (req, res) => {
     Ticket.find(filter).sort({ createdAt: -1 })
   );
 
-  res.status(200).json(tickets);
+  res.json(tickets.map(serialize));
 };
 
 export const getTicketById = async (req, res) => {
@@ -63,7 +86,7 @@ export const getTicketById = async (req, res) => {
     Ticket.findById(req.params.id)
   );
 
-  res.json(ticket);
+  res.json(serialize(ticket));
 };
 
 export const createTicket = async (req, res) => {
@@ -71,8 +94,8 @@ export const createTicket = async (req, res) => {
   const {
     title,
     description,
-    category,
-    priority,
+    category = "other",
+    priority = "normal",
     asset
   } = req.body;
 
@@ -81,19 +104,27 @@ export const createTicket = async (req, res) => {
   }
 
   const ticket = await Ticket.create({
+
     title,
+
     description,
+
     category,
+
     priority,
+
     asset,
-    reporter: req.user.id
+
+    reporter: req.user.id,
+
+    dueDate: calculateDueDate(priority)
   });
 
   const result = await populateTicket(
     Ticket.findById(ticket.id)
   );
 
-  res.status(201).json(result);
+  res.status(201).json(serialize(result));
 };
 
 export const updateTicket = async (req, res) => {
@@ -110,6 +141,14 @@ export const updateTicket = async (req, res) => {
     fail(403, "Modification non autorisée");
   }
 
+  if (isFinished(ticket)) {
+    fail(409, "Ticket déjà terminé");
+  }
+
+  if (req.body.status !== undefined) {
+    fail(400, "Utilisez la route de transition du statut");
+  }
+
   const fields = [
     "title",
     "description",
@@ -118,18 +157,21 @@ export const updateTicket = async (req, res) => {
   ];
 
   for (const field of fields) {
+
     if (req.body[field] !== undefined) {
       ticket[field] = req.body[field];
     }
   }
 
-  if (req.body.status !== undefined) {
+  if (
+    req.body.priority !== undefined ||
+    !ticket.dueDate
+  ) {
 
-    if (req.user.role !== "admin") {
-      fail(403, "Seul un admin peut changer le statut");
-    }
-
-    ticket.status = req.body.status;
+    ticket.dueDate = calculateDueDate(
+      ticket.priority,
+      ticket.createdAt
+    );
   }
 
   if (req.body.asset !== undefined) {
@@ -143,11 +185,11 @@ export const updateTicket = async (req, res) => {
 
   await ticket.save();
 
-  res.json(
-    await populateTicket(
-      Ticket.findById(ticket.id)
-    )
+  const updated = await populateTicket(
+    Ticket.findById(ticket.id)
   );
+
+  res.json(serialize(updated));
 };
 
 export const assignTicket = async (req, res) => {
@@ -158,23 +200,37 @@ export const assignTicket = async (req, res) => {
     fail(404, "Ticket introuvable");
   }
 
+  if (isFinished(ticket)) {
+    fail(409, "Ticket déjà terminé");
+  }
+
   const { userIds } = req.body;
 
   if (
     !Array.isArray(userIds) ||
     userIds.some(id => typeof id !== "string")
   ) {
-    fail(400, "userIds doit être un tableau d'identifiants");
+    fail(400, "Liste d'utilisateurs invalide");
   }
 
   const ids = [...new Set(userIds)];
 
-  const numberOfUsers = await User.countDocuments({
+  if (
+    ticket.status === "in_progress" &&
+    ids.length === 0
+  ) {
+    fail(
+      409,
+      "Un ticket en cours doit garder au moins un technicien"
+    );
+  }
+
+  const count = await User.countDocuments({
     _id: { $in: ids }
   });
 
-  if (numberOfUsers !== ids.length) {
-    fail(400, "Un utilisateur est introuvable");
+  if (count !== ids.length) {
+    fail(400, "Utilisateur introuvable");
   }
 
   ticket.assignedUsers = ids;
@@ -183,13 +239,66 @@ export const assignTicket = async (req, res) => {
     ticket.status = "assigned";
   }
 
+  if (ticket.status === "assigned" && ids.length === 0) {
+    ticket.status = "open";
+  }
+
   await ticket.save();
 
-  res.json(
-    await populateTicket(
-      Ticket.findById(ticket.id)
-    )
+  const updated = await populateTicket(
+    Ticket.findById(ticket.id)
   );
+
+  res.json(serialize(updated));
+};
+
+export const updateTicketStatus = async (req, res) => {
+
+  const ticket = await getAccessibleTicket(
+    req.params.id,
+    req.user
+  );
+
+  const { status } = req.body;
+
+  const isAdmin = req.user.role === "admin";
+
+  const isAssigned = ticket.assignedUsers.some(
+    id => String(id) === req.user.id
+  );
+
+  if (!isAdmin && !isAssigned) {
+    fail(403, "Technicien affecté ou admin requis");
+  }
+
+  const allowed = canTransition({
+
+    currentStatus: ticket.status,
+
+    nextStatus: status,
+
+    isAdmin,
+
+    isAssigned
+  });
+
+  if (!allowed) {
+    fail(409, "Transition de statut interdite");
+  }
+
+  ticket.status = status;
+
+  if (status === "resolved") {
+    ticket.resolvedAt = new Date();
+  }
+
+  await ticket.save();
+
+  const updated = await populateTicket(
+    Ticket.findById(ticket.id)
+  );
+
+  res.json(serialize(updated));
 };
 
 export const deleteTicket = async (req, res) => {
@@ -206,11 +315,10 @@ export const deleteTicket = async (req, res) => {
     fail(403, "Suppression non autorisée");
   }
 
-  const linked = await Intervention.exists({
+  if (await Intervention.exists({
     ticket: ticket.id
-  });
+  })) {
 
-  if (linked) {
     fail(409, "Ticket lié à des interventions");
   }
 

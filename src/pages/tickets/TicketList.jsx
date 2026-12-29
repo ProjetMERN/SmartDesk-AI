@@ -21,13 +21,49 @@ import {
   setTickets
 } from "../../redux/ticketSlice.js";
 
+import AIAssistant
+  from "../../components/AIAssistant.jsx";
+
+import SlaBadge
+  from "../../components/SlaBadge.jsx";
+
+import "./tickets.css";
+
 const initialForm = {
+
   title: "",
+
   description: "",
+
   asset: "",
+
   category: "other",
+
   priority: "normal"
 };
+
+const priorities = [
+  "low",
+  "normal",
+  "high",
+  "critical"
+];
+
+const categories = [
+  "other",
+  "network",
+  "hardware",
+  "software",
+  "access"
+];
+
+const statuses = [
+  "open",
+  "assigned",
+  "in_progress",
+  "resolved",
+  "closed"
+];
 
 export default function TicketList() {
 
@@ -38,26 +74,40 @@ export default function TicketList() {
   );
 
   const [form, setForm] = useState(initialForm);
+
   const [assets, setAssets] = useState([]);
+
   const [message, setMessage] = useState("");
+
   const [loading, setLoading] = useState(true);
+
+  const [search, setSearch] = useState("");
+
+  const [priorityFilter, setPriorityFilter] = useState("");
+
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const [slaFilter, setSlaFilter] = useState("");
 
   const loadTickets = async () => {
 
-    setLoading(true);
-
     try {
+
+      setLoading(true);
+
       const { data } = await getTickets();
 
       dispatch(setTickets(data));
 
     } catch (err) {
+
       setMessage(
         err.response?.data?.message ||
         err.message
       );
 
     } finally {
+
       setLoading(false);
     }
   };
@@ -68,9 +118,7 @@ export default function TicketList() {
 
     api.get("/assets")
       .then(({ data }) => setAssets(data))
-      .catch(() => setMessage(
-        "Le module équipements doit être intégré"
-      ));
+      .catch(err => setMessage(err.message));
 
   }, []);
 
@@ -97,6 +145,7 @@ export default function TicketList() {
       await loadTickets();
 
     } catch (err) {
+
       setMessage(
         err.response?.data?.message ||
         err.message
@@ -104,24 +153,53 @@ export default function TicketList() {
     }
   };
 
+  const filteredTickets = tickets.filter(ticket => {
+
+    const matchesSearch =
+      `${ticket.title} ${ticket.description}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+    const matchesPriority =
+      !priorityFilter ||
+      ticket.priority === priorityFilter;
+
+    const matchesStatus =
+      !statusFilter ||
+      ticket.status === statusFilter;
+
+    const matchesSla =
+      !slaFilter ||
+      ticket.slaState === slaFilter;
+
+    return (
+      matchesSearch &&
+      matchesPriority &&
+      matchesStatus &&
+      matchesSla
+    );
+  });
+
   return (
+
     <>
 
-      <h1>Gestion des incidents</h1>
+      <h1>Gestion intelligente des incidents</h1>
 
       <p>{message}</p>
 
       <section>
 
-        <h2>Créer un ticket</h2>
+        <h2>Nouveau ticket</h2>
 
         <form onSubmit={handleSubmit}>
 
           <input
             name="title"
-            placeholder="Titre de l'incident"
+            placeholder="Titre"
             value={form.title}
             onChange={handleChange}
+            maxLength={200}
             required
           />
 
@@ -130,8 +208,31 @@ export default function TicketList() {
             placeholder="Description"
             value={form.description}
             onChange={handleChange}
+            maxLength={3000}
             required
           />
+
+          <AIAssistant
+
+            key={`${form.title}:${form.description}`}
+
+            title={form.title}
+
+            description={form.description}
+
+            onApply={analysis => {
+
+              setForm(previous => ({
+                ...previous,
+
+                category: analysis.category,
+
+                priority: analysis.priority
+              }));
+            }}
+          />
+
+          <label>Équipement</label>
 
           <select
             name="asset"
@@ -145,37 +246,58 @@ export default function TicketList() {
             </option>
 
             {assets.map(asset => (
+
               <option
                 key={asset._id}
                 value={asset._id}
               >
                 {asset.name}
               </option>
+
             ))}
 
           </select>
+
+          <label>Catégorie</label>
 
           <select
             name="category"
             value={form.category}
             onChange={handleChange}
           >
-            <option value="other">Autre</option>
-            <option value="network">Réseau</option>
-            <option value="software">Logiciel</option>
-            <option value="hardware">Matériel</option>
-            <option value="access">Accès</option>
+
+            {categories.map(category => (
+
+              <option
+                key={category}
+                value={category}
+              >
+                {category}
+              </option>
+
+            ))}
+
           </select>
+
+          <label>Priorité</label>
 
           <select
             name="priority"
             value={form.priority}
             onChange={handleChange}
           >
-            <option value="low">Faible</option>
-            <option value="normal">Normale</option>
-            <option value="high">Élevée</option>
-            <option value="critical">Critique</option>
+
+            {priorities.map(priority => (
+
+              <option
+                key={priority}
+                value={priority}
+              >
+                {priority}
+              </option>
+
+            ))}
+
           </select>
 
           <button>Créer le ticket</button>
@@ -186,7 +308,66 @@ export default function TicketList() {
 
       <section>
 
-        <h2>Liste des tickets ({tickets.length})</h2>
+        <h2>Tickets ({filteredTickets.length})</h2>
+
+        <div className="ticket-filters">
+
+          <input
+            placeholder="Rechercher..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+
+          <select
+            value={priorityFilter}
+            onChange={e => setPriorityFilter(e.target.value)}
+          >
+
+            <option value="">Toutes les priorités</option>
+
+            {priorities.map(priority => (
+              <option key={priority}>{priority}</option>
+            ))}
+
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={e => setStatusFilter(e.target.value)}
+          >
+
+            <option value="">Tous les statuts</option>
+
+            {statuses.map(status => (
+              <option key={status}>{status}</option>
+            ))}
+
+          </select>
+
+          <select
+            value={slaFilter}
+            onChange={e => setSlaFilter(e.target.value)}
+          >
+
+            <option value="">Tous les SLA</option>
+
+            <option value="on_track">Dans les délais</option>
+
+            <option value="warning">Échéance proche</option>
+
+            <option value="overdue">Dépassés</option>
+
+            <option value="met">Respectés</option>
+
+            <option value="unknown">Non déterminés</option>
+
+          </select>
+
+          <button onClick={loadTickets}>
+            Actualiser
+          </button>
+
+        </div>
 
         {loading ? (
 
@@ -194,41 +375,62 @@ export default function TicketList() {
 
         ) : (
 
-          <table>
+          <div className="table-wrapper">
 
-            <thead>
-              <tr>
-                <th>Titre</th>
-                <th>Équipement</th>
-                <th>Priorité</th>
-                <th>Statut</th>
-                <th>Détails</th>
-              </tr>
-            </thead>
+            <table>
 
-            <tbody>
-
-              {tickets.map(ticket => (
-
-                <tr key={ticket._id}>
-
-                  <td>{ticket.title}</td>
-                  <td>{ticket.asset?.name}</td>
-                  <td>{ticket.priority}</td>
-                  <td>{ticket.status}</td>
-
-                  <td>
-                    <Link to={`/tickets/${ticket._id}`}>
-                      Consulter
-                    </Link>
-                  </td>
-
+              <thead>
+                <tr>
+                  <th>Titre</th>
+                  <th>Équipement</th>
+                  <th>Priorité</th>
+                  <th>Statut</th>
+                  <th>Échéance</th>
+                  <th>SLA</th>
+                  <th>Action</th>
                 </tr>
-              ))}
+              </thead>
 
-            </tbody>
+              <tbody>
 
-          </table>
+                {filteredTickets.map(ticket => (
+
+                  <tr key={ticket._id}>
+
+                    <td>{ticket.title}</td>
+
+                    <td>{ticket.asset?.name}</td>
+
+                    <td>{ticket.priority}</td>
+
+                    <td>{ticket.status}</td>
+
+                    <td>
+                      {ticket.dueDate
+                        ? new Date(ticket.dueDate)
+                            .toLocaleString("fr-FR")
+                        : "Non définie"}
+                    </td>
+
+                    <td>
+                      <SlaBadge state={ticket.slaState}/>
+                    </td>
+
+                    <td>
+                      <Link to={`/tickets/${ticket._id}`}>
+                        Consulter
+                      </Link>
+                    </td>
+
+                  </tr>
+
+                ))}
+
+              </tbody>
+
+            </table>
+
+          </div>
         )}
 
       </section>

@@ -15,9 +15,14 @@ import api from "../../services/api.js";
 import {
   getTicketById,
   updateTicket,
-  deleteTicket,
-  assignTicket
+  updateTicketStatus,
+  assignTicket,
+  deleteTicket
 } from "../../services/ticketService.js";
+
+import SlaBadge from "../../components/SlaBadge.jsx";
+
+import "./tickets.css";
 
 export default function TicketDetail() {
 
@@ -37,30 +42,23 @@ export default function TicketDetail() {
 
   const [message, setMessage] = useState("");
 
-  const loadTicket = async () => {
+  const load = async () => {
 
-    try {
+    const { data } = await getTicketById(id);
 
-      const { data } = await getTicketById(id);
+    setTicket(data);
 
-      setTicket(data);
-
-      setSelected(
-        data.assignedUsers.map(u => u._id)
-      );
-
-    } catch (err) {
-      setMessage(
-        err.response?.data?.message || err.message
-      );
-    }
+    setSelected(data.assignedUsers.map(u => u._id));
   };
 
   useEffect(() => {
 
-    loadTicket();
+    load().catch(err => setMessage(
+      err.response?.data?.message || err.message
+    ));
 
     if (admin) {
+
       api.get("/users")
         .then(({ data }) => setUsers(data))
         .catch(err => setMessage(err.message));
@@ -68,51 +66,60 @@ export default function TicketDetail() {
 
   }, [id, admin]);
 
-  const save = async (e) => {
-
-    e.preventDefault();
+  const action = async (callback) => {
 
     try {
 
-      const update = {
-        title: ticket.title,
-        description: ticket.description,
-        priority: ticket.priority
-      };
+      await callback();
 
-      if (admin) {
-        update.status = ticket.status;
-      }
+      await load();
 
-      await updateTicket(id, update);
-
-      setMessage("Ticket modifié");
-
-      await loadTicket();
+      setMessage("Opération réussie");
 
     } catch (err) {
-      setMessage(err.response?.data?.message);
+
+      setMessage(
+        err.response?.data?.message ||
+        err.message
+      );
     }
   };
 
-  const assign = async (e) => {
+  if (!ticket) {
+    return <p>{message || "Chargement..."}</p>;
+  }
 
-    e.preventDefault();
+  const assigned = ticket.assignedUsers.some(
+    u => u._id === user?.id
+  );
 
-    try {
+  const finished = [
+    "resolved",
+    "closed"
+  ].includes(ticket.status);
 
-      await assignTicket(id, selected);
+  const editable =
+    !finished &&
+    (admin || ticket.reporter?._id === user?.id);
 
-      setMessage("Techniciens affectés");
+  let nextStatus = null;
 
-      await loadTicket();
+  if (admin || assigned) {
 
-    } catch (err) {
-      setMessage(err.response?.data?.message);
+    if (ticket.status === "assigned") {
+      nextStatus = "in_progress";
     }
-  };
 
-  const remove = async () => {
+    if (ticket.status === "in_progress") {
+      nextStatus = "resolved";
+    }
+
+    if (ticket.status === "resolved" && admin) {
+      nextStatus = "closed";
+    }
+  }
+
+  const handleDelete = async () => {
 
     if (!window.confirm("Supprimer ce ticket ?")) {
       return;
@@ -125,19 +132,15 @@ export default function TicketDetail() {
       navigate("/tickets");
 
     } catch (err) {
-      setMessage(err.response?.data?.message);
+
+      setMessage(
+        err.response?.data?.message || err.message
+      );
     }
   };
 
-  if (!ticket) {
-    return <p>{message || "Chargement..."}</p>;
-  }
-
-  const editable =
-    admin ||
-    ticket.reporter?._id === user?.id;
-
   return (
+
     <>
 
       <h1>{ticket.title}</h1>
@@ -146,21 +149,59 @@ export default function TicketDetail() {
 
       <section>
 
-        <p>Description : {ticket.description}</p>
+        <p>{ticket.description}</p>
 
         <p>Équipement : {ticket.asset?.name}</p>
 
-        <p>Déclarant : {ticket.reporter?.name}</p>
-
         <p>Statut : {ticket.status}</p>
+
+        <p>Priorité : {ticket.priority}</p>
 
         <p>
           Techniciens : {
-            ticket.assignedUsers
-              .map(u => u.name)
-              .join(", ") || "Aucun"
+            ticket.assignedUsers.map(u => u.name).join(", ")
+            || "Aucun"
           }
         </p>
+
+        <p>
+          Échéance : {
+            ticket.dueDate
+              ? new Date(ticket.dueDate).toLocaleString("fr-FR")
+              : "Non définie"
+          }
+        </p>
+
+        <SlaBadge state={ticket.slaState}/>
+
+        {ticket.resolvedAt && (
+
+          <p>
+            Résolu le : {
+              new Date(ticket.resolvedAt)
+                .toLocaleString("fr-FR")
+            }
+          </p>
+        )}
+
+        {nextStatus && (
+
+          <p>
+
+            <button
+              onClick={() => action(
+                () => updateTicketStatus(id, nextStatus)
+              )}
+            >
+              {nextStatus === "in_progress"
+                ? "Prendre en charge"
+                : nextStatus === "resolved"
+                  ? "Marquer comme résolu"
+                  : "Clôturer"}
+            </button>
+
+          </p>
+        )}
 
       </section>
 
@@ -170,88 +211,80 @@ export default function TicketDetail() {
 
           <h2>Modifier le ticket</h2>
 
-          <form onSubmit={save}>
+          <form onSubmit={e => {
+
+            e.preventDefault();
+
+            action(() => updateTicket(id, {
+              title: ticket.title,
+              description: ticket.description,
+              priority: ticket.priority
+            }));
+
+          }}>
 
             <input
               value={ticket.title}
+
               onChange={e => setTicket({
                 ...ticket,
                 title: e.target.value
               })}
+
               required
             />
 
             <textarea
               value={ticket.description}
+
               onChange={e => setTicket({
                 ...ticket,
                 description: e.target.value
               })}
+
               required
             />
 
             <select
               value={ticket.priority}
+
               onChange={e => setTicket({
                 ...ticket,
                 priority: e.target.value
               })}
             >
+
               {["low", "normal", "high", "critical"]
                 .map(priority => (
-                  <option key={priority} value={priority}>
+
+                  <option key={priority}>
                     {priority}
                   </option>
-              ))}
+
+                ))}
+
             </select>
 
-            {admin && (
-
-              <select
-                value={ticket.status}
-                onChange={e => setTicket({
-                  ...ticket,
-                  status: e.target.value
-                })}
-              >
-                {[
-                  "open",
-                  "assigned",
-                  "in_progress",
-                  "resolved",
-                  "closed"
-                ].map(status => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-
-            )}
-
             <button>Enregistrer</button>
-
-            <button
-              type="button"
-              className="danger"
-              onClick={remove}
-            >
-              Supprimer
-            </button>
 
           </form>
 
         </section>
-
       )}
 
-      {admin && (
+      {admin && !finished && (
 
         <section>
 
-          <h2>Affectation des techniciens</h2>
+          <h2>Affectation</h2>
 
-          <form onSubmit={assign}>
+          <form onSubmit={e => {
+
+            e.preventDefault();
+
+            action(() => assignTicket(id, selected));
+
+          }}>
 
             {users.map(u => (
 
@@ -264,27 +297,35 @@ export default function TicketDetail() {
 
                   onChange={e => {
 
-                    if (e.target.checked) {
-                      setSelected([...selected, u._id]);
-                    } else {
-                      setSelected(
-                        selected.filter(id => id !== u._id)
-                      );
-                    }
+                    setSelected(previous =>
+                      e.target.checked
+                        ? [...previous, u._id]
+                        : previous.filter(x => x !== u._id)
+                    );
                   }}
                 />
 
-                {u.name} — {u.email}
+                {u.name}
 
               </label>
 
             ))}
 
-            <button>Affecter les utilisateurs</button>
+            <button>Affecter</button>
 
           </form>
 
         </section>
+      )}
+
+      {(admin || ticket.reporter?._id === user?.id) && (
+
+        <button
+          className="danger"
+          onClick={handleDelete}
+        >
+          Supprimer le ticket
+        </button>
 
       )}
 

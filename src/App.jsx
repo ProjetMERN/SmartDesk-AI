@@ -3,7 +3,7 @@ import {
   Route,
   Navigate
 } from "react-router-dom";
-
+import Dashboard from "./pages/Dashboard.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 import Profile from "./pages/Profile.jsx";
@@ -80,7 +80,10 @@ export default function App() {
               path="/users"
               element={<Users />}
             />
-
+            <Route
+              path="/dashboard"
+              element={<Dashboard />}
+            />
           </Route>
 
         </Route>

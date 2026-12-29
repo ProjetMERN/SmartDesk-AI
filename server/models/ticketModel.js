@@ -62,12 +62,24 @@ const ticketSchema = new mongoose.Schema(
       }
     ],
 
-    dueDate: Date
+    dueDate: {
+    type: Date,
+    index: true
+  },
+
+    resolvedAt: {
+    type: Date,
+    default: null
+  }
   },
 
   {
     timestamps: true
   }
 );
+ticketSchema.index({
+  status: 1,
+  dueDate: 1
+});
 
 export default mongoose.model("Ticket", ticketSchema);

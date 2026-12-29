@@ -1,0 +1,17 @@
+.intervention-ai {
+  border-top: 1px solid #dbe2ec;
+  margin-top: 15px;
+  padding-top: 15px;
+}
+
+.intervention-ai button {
+  background: #7c3aed;
+}
+
+.summary-result {
+  background: #f5f3ff;
+  color: #312e81;
+  margin-top: 14px;
+  border-radius: 10px;
+  padding: 16px;
+}

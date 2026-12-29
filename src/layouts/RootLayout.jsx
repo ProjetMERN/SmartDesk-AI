@@ -1,18 +1,23 @@
+import { Outlet } from "react-router-dom";
+
+import Navbar from "../components/Navbar.jsx";
+
 import {
-  Link,
-  Outlet
-} from "react-router-dom";
+  ThemeProvider
+} from "../context/ThemeContext.jsx";
 
 export default function RootLayout() {
-  return (
-    <>
-      <header>
-        <Link to="/tickets">SmartDesk AI</Link>
-      </header>
 
-      <main>
+  return (
+
+    <ThemeProvider>
+
+      <Navbar />
+
+      <main className="main-content">
         <Outlet />
       </main>
-    </>
+
+    </ThemeProvider>
   );
 }

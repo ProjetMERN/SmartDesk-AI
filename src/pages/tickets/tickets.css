@@ -1,0 +1,55 @@
+.ai-assistant {
+  margin-top: 14px;
+  padding: 16px;
+  background: #faf5ff;
+  border: 1px solid #e9d5ff;
+  border-radius: var(--radius-md);
+}
+
+.ai-assistant > button {
+  background: #7c3aed;
+  border-color: #7c3aed;
+}
+
+.ai-result {
+  background: #f5f3ff;
+  color: #312e81;
+  border: 1px solid #ddd6fe;
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-top: 15px;
+}
+
+.ai-result button {
+  display: block;
+  margin-top: 12px;
+}
+
+.ticket-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.ticket-filters input,
+.ticket-filters select {
+  width: auto;
+  min-width: 170px;
+  flex: 1 1 170px;
+}
+
+body.dark-theme .ai-assistant,
+body.dark-theme .ai-result {
+  color: #ddd6fe;
+  background: #2e1065;
+  border-color: #6d28d9;
+}
+
+@media (max-width: 640px) {
+  .ticket-filters input,
+  .ticket-filters select {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}

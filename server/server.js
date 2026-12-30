@@ -52,6 +52,7 @@ app.use("/api/tickets", ticketRoutes);
 app.use("/api/assets", assetRoutes);
 app.use("/api/interventions", interventionRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -60,7 +61,7 @@ app.use((req, res) => {
 });
 
 app.use(errorHandler);
-app.use("/api/ai", aiRoutes);
+
 await connectDB();
 
 const PORT = process.env.PORT || 5000;

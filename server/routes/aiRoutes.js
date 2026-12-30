@@ -1,16 +1,10 @@
 import express from "express";
 
-import {
-  protect
-} from "../middlewares/authMiddleware.js";
+import { protect } from "../middlewares/authMiddleware.js";
 
-import {
-  aiRateLimit
-} from "../middlewares/aiRateLimit.js";
+import { aiRateLimit } from "../middlewares/aiRateLimit.js";
 
-import {
-  classifyIncident
-} from "../controllers/aiController.js";
+import { classifyIncident } from "../controllers/aiController.js";
 
 const router = express.Router();
 

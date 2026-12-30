@@ -1,17 +1,38 @@
 .intervention-ai {
-  border-top: 1px solid #dbe2ec;
-  margin-top: 15px;
-  padding-top: 15px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
 }
 
 .intervention-ai button {
   background: #7c3aed;
+  border-color: #7c3aed;
 }
 
 .summary-result {
   background: #f5f3ff;
   color: #312e81;
-  margin-top: 14px;
-  border-radius: 10px;
+  margin-top: 16px;
+  border: 1px solid #ddd6fe;
+  border-radius: var(--radius-md);
   padding: 16px;
+}
+
+.summary-result ul {
+  padding-left: 20px;
+}
+
+.summary-result li {
+  margin-bottom: 6px;
+}
+
+.summary-result small {
+  color: #6d28d9;
+  font-weight: 600;
+}
+
+body.dark-theme .summary-result {
+  color: #ddd6fe;
+  background: #2e1065;
+  border-color: #6d28d9;
 }
